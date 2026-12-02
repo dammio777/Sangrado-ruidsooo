@@ -33,17 +33,34 @@ def needle(n_total, at):
     out[at:at + n] = (thump + click + rumble)[: n_total - at]
     return out
 
-def make(frames, flip_range, path):
-    n = int(frames / FPS * SR)
+def thump(n_total, at, gain, f=70, dec=0.06):
+    out = np.zeros(n_total); n = int(0.3 * SR); t = np.arange(n) / SR
+    x = np.sin(2 * np.pi * f * t) * np.exp(-t / dec) + rng.standard_normal(n) * np.exp(-t / 0.003) * 0.4
+    out[at:at + n] = (x * gain)[: n_total - at]
+    return out
+
+def swoosh(n_total, at, length, gain):
+    out = np.zeros(n_total); n = int(length * SR)
+    env = np.sin(np.linspace(0, np.pi, n)) ** 2
+    x = onepole_lp(rng.standard_normal(n), 900) * env
+    out[at:at + n] = (x * gain)[: n_total - at]
+    return out
+
+def make(frames, flip_range, arm_drop, arm_lift, path):
+    fr = lambda f: int(f / FPS * SR)
+    n = fr(frames)
     bed = crackle(n)
     gain = np.full(n, 10 ** (-38 / 20))          # bed, meant to sit ~30 dB under the music
-    f0, f1 = (int(f / FPS * SR) for f in flip_range)
+    f0, f1 = fr(flip_range[0]), fr(flip_range[1])
     ramp = int(0.15 * SR)
     fg = 10 ** (-20 / 20)
     gain[f0:f1] = fg
     gain[f0 - ramp:f0] = np.linspace(gain[0], fg, ramp)
     gain[f1:f1 + ramp] = np.linspace(fg, gain[0], ramp)
-    sig = bed * gain + needle(n, int(9 / FPS * SR)) * 10 ** (-4 / 20)
+    sig = bed * gain + needle(n, fr(9)) * 10 ** (-4 / 20)
+    sig += thump(n, fr(arm_drop), 10 ** (-12 / 20))                       # stylus lands
+    sig += swoosh(n, fr(flip_range[0] + 10), 1.1, 10 ** (-26 / 20))       # record turned over
+    sig += thump(n, fr(arm_lift), 10 ** (-18 / 20), f=120, dec=0.03)      # arm lifts, end of side
     sig[:int(0.01 * SR)] *= np.linspace(0, 1, int(0.01 * SR))
     sig[-int(0.05 * SR):] *= np.linspace(1, 0, int(0.05 * SR))
     peak = np.max(np.abs(sig))
@@ -55,6 +72,7 @@ def make(frames, flip_range, path):
         w.setnchannels(2); w.setsampwidth(2); w.setframerate(SR); w.writeframes(pcm.tobytes())
     print(path, frames / FPS, "s")
 
+# Event frames follow src/Root.tsx (v2): scene starts + local times.
 out = sys.argv[1]
-make(1200, (780, 825), f"{out}/sfx-40s.wav")
-make(450, (201, 246), f"{out}/sfx-15s.wav")
+make(1800, (1188, 1260), 36 + 52, 1548 + 202 + 6, f"{out}/sfx-60s.wav")
+make(450, (210, 282), 36 + 52, 348 + 52 + 6, f"{out}/sfx-15s.wav")

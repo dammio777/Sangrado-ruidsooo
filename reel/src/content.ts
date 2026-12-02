@@ -52,3 +52,16 @@ export const content = {
     dm: "Eventos: escríbeme por DM.",
   },
 };
+
+// v2 additions — copy taken from DESIGN.md (do's: "música sabrosa", "en su punto";
+// gear-panel labels: "LADO A", RPM). Nothing here is a claim about facts.
+export const extra = {
+  introLabel: "CC-001 · 33 1/3 RPM",
+  manifestoLabel: "Lado A · Manifiesto",
+  sessionsLabel: "Lado A · Sesiones",
+  marqueeA: ["Música sabrosa", "En su punto", "Hi-Fi"],
+  marqueeB: ["Lado A", "Santa Elena", "Medellín", "33 1/3 RPM"],
+  sleeveCover: { cat: "CC-001", side: "Lado A · 33 1/3 RPM" },
+  playing: "Sonando",
+  closeLabel: "Fin del lado · Runout",
+};
