@@ -2,7 +2,7 @@
 # Renders every deliverable into ../entregables.
 # 1) Remotion → near-lossless intermediate (silent), in 300-frame chunks with
 #    retries: long single renders occasionally hung a headless Chrome tab.
-# 2) ffmpeg → delivery spec: H.264 High, 1080×1920, 30 fps, 14 Mbps CBR,
+# 2) ffmpeg → delivery spec: H.264 High, 1080×1920, 30 fps, 12 Mbps CBR (keeps 60 s under GitHub's 100 MB),
 #    AAC 320 kbps 48 kHz, with the synthesized SFX stem.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -33,7 +33,7 @@ for cut in 60 15; do
   render_cut $cut $total
   ffmpeg -hide_banner -loglevel error -y -i "out/raw/r$cut.mp4" -i "public/audio/sfx-${cut}s.wav" \
     -map 0:v -map 1:a -c:v libx264 -profile:v high -preset slow -pix_fmt yuv420p -r 30 \
-    -b:v 14M -minrate 14M -maxrate 14M -bufsize 14M -x264-params nal-hrd=cbr -c:a aac -b:a 320k -ar 48000 -shortest -movflags +faststart \
+    -b:v 12M -minrate 12M -maxrate 12M -bufsize 12M -x264-params nal-hrd=cbr -c:a aac -b:a 320k -ar 48000 -shortest -movflags +faststart \
     "$OUT/cc-presentacion-hifi-${cut}s-v2.mp4"
 done
 
