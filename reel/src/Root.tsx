@@ -1,14 +1,13 @@
 import React from "react";
-import { AbsoluteFill, Composition, Series, Still, delayRender, continueRender } from "remotion";
-import { fontsReady } from "./lib/fonts";
+import { AbsoluteFill, Composition, Series, Still } from "remotion";
+import { holdForFonts } from "./lib/fonts";
 import { T } from "./lib/anim";
 import { SceneProps } from "./v2/common";
 import { V0Intro, V1Hook, V2Who, V3Manifesto, V4Marquee, V5Services, V6Sessions } from "./v2/SideA";
 import { V7Flip, V8SideB, V9Close } from "./v2/SideB";
 import { CoverV2 } from "./v2/Cover";
 
-const h = delayRender("fonts");
-fontsReady.then(() => continueRender(h));
+holdForFonts();
 
 const C = T.color;
 type Step = { id: string; C: React.FC<SceneProps>; dur: number; enterFrom?: string; spin0?: number; short?: boolean };
