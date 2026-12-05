@@ -1,0 +1,16 @@
+{
+  "name": "perritos-de-santa-web",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "check": "node scripts/contrast.mjs && node scripts/forbidden.mjs",
+    "dev": "node scripts/build.mjs && npx --yes serve dist"
+  },
+  "devDependencies": {
+    "@fontsource-variable/bricolage-grotesque": "^5.3.0",
+    "@fontsource-variable/figtree": "^5.3.0",
+    "@fontsource/space-mono": "^5.3.0",
+    "@fontsource/yellowtail": "^5.3.0"
+  }
+}

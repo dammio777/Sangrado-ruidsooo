@@ -1,0 +1,16 @@
+{
+  "name": "perritos-de-santa-video",
+  "private": true,
+  "scripts": {
+    "studio": "remotion studio src/index.jsx",
+    "render:30": "remotion render src/index.jsx Presentacion30 out/perritos-de-santa-presentacion-30s-v1.mp4",
+    "render:12": "remotion render src/index.jsx Presentacion12 out/perritos-de-santa-presentacion-12s-v1.mp4",
+    "render:portada": "remotion still src/index.jsx Portada out/perritos-de-santa-presentacion-portada.jpg --image-format=jpeg --jpeg-quality=92"
+  },
+  "dependencies": {
+    "@remotion/cli": "^4.0.548",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "remotion": "^4.0.548"
+  }
+}
