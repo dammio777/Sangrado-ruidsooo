@@ -18,11 +18,11 @@ for (const p of site.menu) {
   if (p.draft) continue;
   if (!p.id || !/^[a-z0-9-]+$/.test(p.id)) errors.push(`Producto con id inválido: ${p.id}`);
   if (!ids.has(p.category)) errors.push(`${p.id}: categoría desconocida "${p.category}"`);
-  if (p.price === 0) errors.push(`${p.id}: precio 0 no permitido`);
-  if (p.price != null && (!Number.isInteger(p.price) || p.price < 0)) errors.push(`${p.id}: precio inválido`);
-  if (p.price == null) warns.push(`${p.id}: sin precio → "Precio en tienda"`);
+  if (!Array.isArray(p.options) || !p.options.length) errors.push(`${p.id}: sin opciones de precio`);
+  for (const o of p.options || []) { if (o.price === 0) errors.push(`${p.id}: precio 0 no permitido`); if (!Number.isInteger(o.price) || o.price < 0) errors.push(`${p.id}: precio inválido (${o.label})`); }
   if (/\[(CONFIRMAR|PONER)/.test(p.name)) errors.push(`${p.id}: nombre pendiente visible`);
 }
+for (const a of site.addons) if (!Number.isInteger(a.price) || a.price <= 0) errors.push(`Adición con precio inválido: ${a.id}`);
 for (const c of site.customers) if (c.consent !== true) warns.push(`Foto de cliente sin consentimiento oculta: ${c.src}`);
 if (!/^57\d{10}$/.test(site.business.whatsapp)) errors.push('WhatsApp inválido');
 if (!['proximamente', 'abierto'].includes(site.business.status)) errors.push('status inválido');

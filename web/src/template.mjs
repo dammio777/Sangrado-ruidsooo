@@ -7,9 +7,12 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 const cop = (n) => new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', maximumFractionDigits: 0 }).format(n);
 
 export function render(site, { css, js, fontsPreload }) {
-  const { business: b, categories, menu, delivery, payments, media, customers, copy, menuConfirmed } = site;
+  const { business: b, categories, menu, delivery, payments, media, customers, copy, menuConfirmed, addons, sauces, cheeseChoice } = site;
   const wa = (text) => `https://wa.me/${b.whatsapp}?text=${encodeURIComponent(text)}`;
   const items = menu.filter((m) => !m.draft);
+  const PREFIX = { perros: 'Perro', perras: 'Perra', hamburguesas: 'Hamburguesa', maicitos: 'Maicitos' };
+  const full = (p) => (PREFIX[p.category] ? `${PREFIX[p.category]} ${p.name.charAt(0).toLowerCase()}${p.name.slice(1)}` : p.name);
+  const minPrice = (p) => Math.min(...p.options.map((o) => o.price));
   const soon = b.status === 'proximamente';
   const statusLabel = soon ? 'Próximamente' : 'Abierto';
   const heroWords = ['perrito', 'hamburguesa', 'chuzo', 'maicitos'];
@@ -19,29 +22,32 @@ export function render(site, { css, js, fontsPreload }) {
   const waze = b.coords ? `https://waze.com/ul?ll=${b.coords.lat},${b.coords.lng}&navigate=yes` : `https://waze.com/ul?q=${mapsQ}&navigate=yes`;
   const ig = b.instagram;
 
-  const priceSeal = (p) => p.price
-    ? `<span class="seal" aria-label="${esc(cop(p.price))}"><b>${cop(p.price)}</b></span>`
-    : `<span class="seal seal-tbd"><b>Precio<br>en tienda</b></span>`;
-
-  const productMedia = (p, big = false) => media.products[p.id]
-    ? `<img src="${esc(media.products[p.id])}" alt="${esc(p.name)}" loading="lazy" width="800" height="1000">`
-    : `<div class="ph">${icon(iconFor(p.category), 'ph-ic')}<span class="ph-stk" aria-hidden="true"></span><span class="ph-t">Foto próximamente</span></div>`;
+  const priceSeal = (p) => {
+    const many = new Set(p.options.map((o) => o.price)).size > 1;
+    return many ? `<span class="seal seal-from" aria-hidden="true"><small>desde</small><b>${cop(minPrice(p))}</b></span>` : '';
+  };
+  const optLabel = (o) => (['Única', '250 g', '×4'].includes(o.label) ? '' : o.label);
+  const optsList = (p) => (p.options.length > 1 || optLabel(p.options[0]))
+    ? `<ul class="pc-opts">${p.options.map((o) => `<li><span>${esc(o.label)}</span><b>${cop(o.price)}</b></li>`).join('')}</ul>`
+    : `<p class="pc-price">${cop(p.options[0].price)}</p>`;
 
   const card = (p) => `
-    <li class="pc" id="${esc(p.id)}" data-id="${esc(p.id)}" data-cursor="AGREGAR">
-      <div class="pc-media">${productMedia(p)}</div>
+    <li class="pc${media.products[p.id] ? ' pc-photo' : ''}" id="${esc(p.id)}" data-id="${esc(p.id)}" data-cursor="AGREGAR">
+      ${media.products[p.id] ? `<div class="pc-media"><img src="${esc(media.products[p.id])}" alt="${esc(full(p))}" loading="lazy" width="800" height="1000"></div>` : `<span class="pc-ic" aria-hidden="true">${icon(iconFor(p.category))}</span>`}
       ${priceSeal(p)}
       <div class="pc-body">
         <h4 class="pc-name"><a href="#${esc(p.id)}" class="pc-link" data-open="${esc(p.id)}">${esc(p.name)}</a></h4>
-        ${p.line ? `<p class="pc-line">${esc(p.line)}</p>` : ''}
+        ${p.description ? `<p class="pc-line">${esc(p.description)}</p>` : ''}
+        ${optsList(p)}
       </div>
-      <a class="add" href="${wa(`${copy.greeting}\n• 1 × ${p.name}`)}" data-add="${esc(p.id)}" aria-label="Agregar ${esc(p.name)} al pedido">${icon('plus')}<span>Agregar</span></a>
+      <a class="add" href="${wa(`${copy.greeting}\n• 1 × ${full(p)} (${p.options[0].label}) — ${cop(p.options[0].price)}`)}" data-add="${esc(p.id)}" aria-label="Agregar ${esc(full(p))} al pedido">${icon('plus')}<span>Agregar</span></a>
     </li>`;
 
   const stackCard = (c, i) => `
     <li class="sc sc-${c.card}" style="--i:${i}">
       <div class="sc-in">
-        <h3 class="sc-t">${esc(c.label)}</h3>
+        <h3 class="sc-t">${esc(c.big)}</h3>
+        <p class="sc-p">Desde <b>${cop(Math.min(...items.filter((p) => p.category === c.id).map(minPrice)))}</b></p>
         <a class="sc-a" href="#cat-${c.id}">Ver en la carta ${icon('flecha')}</a>
         <div class="sc-art">${media.products[c.icon] ? `<img src="${esc(media.products[c.icon])}" alt="" loading="lazy">` : icon(c.icon, 'sc-ic')}</div>
       </div>
@@ -55,7 +61,7 @@ export function render(site, { css, js, fontsPreload }) {
     '@context': 'https://schema.org', '@type': 'FastFoodRestaurant', name: b.name, description: b.tagline,
     address: { '@type': 'PostalAddress', streetAddress: `Vía El Placer, ${b.landmark.toLowerCase()}`, addressLocality: 'Santa Elena, Medellín', addressRegion: b.region, addressCountry: b.country },
     telephone: `+${b.whatsapp}`, servesCuisine: 'Comida rápida', sameAs: [ig.url],
-    hasMenu: { '@type': 'Menu', hasMenuSection: categories.map((c) => ({ '@type': 'MenuSection', name: c.label, hasMenuItem: items.filter((p) => p.category === c.id).map((p) => ({ '@type': 'MenuItem', name: p.name, ...(p.price ? { offers: { '@type': 'Offer', price: p.price, priceCurrency: 'COP' } } : {}) })) })) },
+    hasMenu: { '@type': 'Menu', hasMenuSection: categories.map((c) => ({ '@type': 'MenuSection', name: c.label, hasMenuItem: items.filter((p) => p.category === c.id).map((p) => ({ '@type': 'MenuItem', name: full(p), ...(p.description ? { description: p.description } : {}), offers: p.options.map((o) => ({ '@type': 'Offer', name: o.label, price: o.price, priceCurrency: 'COP' })) })) })) },
     ...(b.coords ? { geo: { '@type': 'GeoCoordinates', latitude: b.coords.lat, longitude: b.coords.lng } } : {}),
   };
 
@@ -142,7 +148,7 @@ ${symbols}
 
 <section class="grandes band" id="grandes" data-surface="brand" data-mood="brand" aria-labelledby="t-grandes">
   <h2 class="heading" id="t-grandes" data-lines>Los cuatro grandes</h2>
-  <ol class="stack">${categories.map(stackCard).join('')}</ol>
+  <ol class="stack">${categories.filter((c) => c.big).map(stackCard).join('')}</ol>
 </section>
 
 <div class="fade" style="--a:var(--c-brand);--b:var(--c-light)" aria-hidden="true"></div>
@@ -152,12 +158,21 @@ ${symbols}
     <p class="eyebrow mono-tag" id="ticket-no" data-scramble>PEDIDO N.º 001</p>
   </div>
   ${menuConfirmed ? '' : `<div class="notice"><p>${copy.menuSoon} Por ahora puedes armar tu pedido con lo de siempre y te confirmamos precios por WhatsApp.</p><a class="btn btn-sm" href="${ig.url}" target="_blank" rel="noopener">${icon('ig')} Ver «La Carta» en Instagram</a></div>`}
-  <div class="chips-wrap"><nav class="chips" aria-label="Categorías">${categories.map((c, i) => `<a class="chip${i ? '' : ' on'}" href="#cat-${c.id}" data-chip="${c.id}">${icon(c.icon, 'chip-ic')}${esc(c.label)}</a>`).join('')}</nav></div>
+  <div class="chips-wrap"><nav class="chips" aria-label="Categorías">${categories.map((c, i) => `<a class="chip${i ? '' : ' on'}" href="#cat-${c.id}" data-chip="${c.id}">${icon(c.icon, 'chip-ic')}${esc(c.label)}</a>`).join('')}<a class="chip" href="#cat-adiciones" data-chip="adiciones">${icon('plus', 'chip-ic')}Adiciones</a></nav></div>
+  <div class="casa">
+    <p class="casa-q"><b>Queso cuajada o mozzarella,</b> ¡tú decides!</p>
+    <p class="casa-g">Nuestro guacamole es artesanal.</p>
+    <div class="casa-s"><span class="lbl">Salsas de la casa</span><ul>${sauces.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>
+  </div>
   <div class="cats">${categories.map((c) => `
     <section class="cat" id="cat-${c.id}" aria-labelledby="h-${c.id}">
-      <h3 class="subheading" id="h-${c.id}">${esc(c.label)}</h3>
-      <ul class="grid">${items.filter((p) => p.category === c.id).map(card).join('') || `<li class="tbd">Productos por confirmar.</li>`}</ul>
+      <div class="cat-h"><h3 class="subheading" id="h-${c.id}">${esc(c.label)}</h3>${c.note ? `<p class="cat-n">${esc(c.note)}</p>` : ''}</div>
+      <ul class="grid">${items.filter((p) => p.category === c.id).map(card).join('')}</ul>
     </section>`).join('')}
+    <section class="cat adds" id="cat-adiciones" aria-labelledby="h-adiciones">
+      <div class="cat-h"><h3 class="subheading" id="h-adiciones">Adiciones</h3><p class="cat-n">Las eliges al agregar cada producto.</p></div>
+      <ul class="adds-l">${addons.map((a) => `<li><span>${esc(a.name)}</span><b>${cop(a.price)}</b></li>`).join('')}</ul>
+    </section>
   </div>
   ${zigzag(1600, 48, 12, 90, 'sauce sauce-deep')}
 </section>
@@ -195,11 +210,9 @@ ${symbols}
       <figcaption>Ilustración, no a escala.</figcaption>
     </figure>
     <dl class="ficha">
-      <div><dt>Domicilio</dt><dd>${delivery.available ? 'Sí, en la zona' : 'Por ahora, solo recoger'}</dd></div>
-      <div><dt>Zona</dt><dd>${delivery.zone ? esc(delivery.zone) : 'Por confirmar'}</dd></div>
-      <div><dt>Costo</dt><dd>${delivery.fee ? cop(delivery.fee) : 'Por confirmar'}</dd></div>
-      <div><dt>Tiempo</dt><dd>${delivery.eta ? esc(delivery.eta) : 'Por confirmar'}</dd></div>
-      <div class="ficha-n"><dd>Te lo confirmamos por WhatsApp antes de despachar.</dd></div>
+      <div><dt>Domicilios</dt><dd>${delivery.available ? 'Santa Elena y Guarne' : 'Por ahora, solo recoger'}</dd></div>
+${b.branches.map((br) => `<div><dt>${esc(br.name)}</dt><dd><a href="https://wa.me/${br.whatsapp}" target="_blank" rel="noopener">${esc(br.display)}</a></dd></div>`).join('')}
+      <div class="ficha-n"><dd>Zona, costo y tiempo te los confirmamos por WhatsApp antes de despachar.</dd></div>
     </dl>
   </div>
   <div class="hp">
@@ -283,6 +296,8 @@ ${symbols}
       <ul class="tl lines" id="com-lines"></ul>
       <p class="tl com-empty" id="com-empty">${copy.emptyOrder}</p>
       <p class="tl total" aria-live="polite" id="com-total"></p>
+      <fieldset class="tl field"><legend class="lbl">¿A qué sede?</legend>
+        <div class="seg">${b.branches.map((br, i) => `<label><input type="radio" name="branch" value="${esc(br.id)}"${i ? '' : ' checked'}> ${esc(br.name)}</label>`).join('')}</div></fieldset>
       <fieldset class="tl field"><legend class="lbl">¿Recoger o domicilio?</legend>
         <div class="seg"><label><input type="radio" name="mode" value="recoger" checked> Recoger</label>${delivery.available ? `<label><input type="radio" name="mode" value="domicilio"> Domicilio</label>` : ''}</div></fieldset>
       <label class="tl field" for="f-name"><span class="lbl">Tu nombre</span><input id="f-name" name="name" type="text" autocomplete="given-name" required></label>
@@ -304,7 +319,7 @@ ${symbols}
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <div class="cursor" aria-hidden="true"><i></i><b><span></span></b></div>
 <aside class="pend" id="pend" hidden><h2>Pendientes</h2><ol>${site.pending.map((p) => `<li>${esc(p)}</li>`).join('')}</ol><button type="button" class="btn btn-sm" data-close-pend>Cerrar</button></aside>
-<script>window.SITE=${JSON.stringify({ b: { whatsapp: b.whatsapp, status: b.status, openingDate: b.openingDate, hours: b.hours, tz: b.timezone }, menu: items.map(({ id, name, category, price, description, addons }) => ({ id, name, category, price, description, addons, icon: iconFor(category) })), media: { products: media.products }, copy, delivery })}</script>
+<script>window.SITE=${JSON.stringify({ b: { whatsapp: b.whatsapp, status: b.status, openingDate: b.openingDate, hours: b.hours, tz: b.timezone }, menu: items.map((p) => ({ id: p.id, name: p.name, full: full(p), category: p.category, description: p.description || '', options: p.options, cheese: !!p.cheese, drink: !!p.drink, icon: iconFor(p.category) })), addons, cheeseChoice, branches: b.branches, media: { products: media.products }, copy, delivery })}</script>
 <script src="${js}" defer></script>
 </body>
 </html>`;

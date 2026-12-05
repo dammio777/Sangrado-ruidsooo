@@ -43,6 +43,17 @@ export const symbols = `
   <path d="M17 64h66l-2 12H19z" fill="${R}" stroke="${K}" stroke-width="3" stroke-linejoin="round"/>
   <path d="M26 56l2 34" stroke="${P}" stroke-width="3" stroke-linecap="round" opacity=".8"/>
 </symbol>
+<symbol id="i-papas" viewBox="0 0 100 104">
+  <g ${o}><rect x="26" y="10" width="11" height="52" rx="3" fill="${M}" transform="rotate(-10 31 36)"/><rect x="40" y="4" width="11" height="58" rx="3" fill="${M}"/><rect x="54" y="8" width="11" height="54" rx="3" fill="${M}" transform="rotate(8 59 35)"/><rect x="66" y="16" width="11" height="46" rx="3" fill="${M}" transform="rotate(16 71 39)"/></g>
+  <path d="M16 44h68l-8 54H24z" fill="${R}" ${o}/>
+  <path d="M26 60c8 6 40 6 48 0" fill="none" stroke="${C}" stroke-width="4" stroke-linecap="round"/>
+</symbol>
+<symbol id="i-vaso" viewBox="0 0 80 104">
+  <path d="M46 4l-6 22" stroke="${K}" stroke-width="5" stroke-linecap="round"/>
+  <path d="M14 24h52l-7 74H21z" fill="${C}" ${o}/>
+  <path d="M17 50h46l-3 30H20z" fill="${R}" stroke="${K}" stroke-width="3" stroke-linejoin="round"/>
+  <rect x="10" y="18" width="60" height="10" rx="5" fill="${M}" ${o}/>
+</symbol>
 <symbol id="i-moto" viewBox="0 0 80 56">
   <circle cx="16" cy="42" r="10" fill="${K}"/><circle cx="16" cy="42" r="4" fill="${C}"/>
   <circle cx="64" cy="42" r="10" fill="${K}"/><circle cx="64" cy="42" r="4" fill="${C}"/>

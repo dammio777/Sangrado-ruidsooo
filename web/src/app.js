@@ -103,31 +103,44 @@ function heroIn() {
 }
 
 /* ── PEDIDO (store + localStorage 12 h) ────────────── */
-const KEY = 'lpds-pedido', TTL = 12 * 3600e3;
-const blank = () => ({ items: [], mode: 'recoger', name: '', addr: '', ref: '', pay: '', note: '', t: Date.now() });
-let order = (() => { try { const o = JSON.parse(store?.getItem(KEY)); if (o && Date.now() - o.t < TTL) return { ...blank(), ...o }; store?.removeItem(KEY); } catch {} return blank(); })();
+const KEY = 'lpds-pedido-v2', TTL = 12 * 3600e3;
+const addonById = Object.fromEntries(S.addons.map((a) => [a.id, a]));
+const blank = () => ({ items: [], branch: S.branches[0].id, mode: 'recoger', name: '', addr: '', ref: '', pay: '', note: '', t: Date.now() });
+let order = (() => { try { const o = JSON.parse(store?.getItem(KEY)); if (o && Date.now() - o.t < TTL) return { ...blank(), ...o, items: (o.items || []).filter((it) => byId[it.id]) }; store?.removeItem(KEY); } catch {} return blank(); })();
 const save = () => { order.t = Date.now(); try { store?.setItem(KEY, JSON.stringify(order)); } catch {} };
 const count = () => order.items.reduce((a, it) => a + it.qty, 0);
-const priced = () => order.items.length > 0 && order.items.every((it) => byId[it.id]?.price);
-const total = () => order.items.reduce((a, it) => a + (byId[it.id]?.price || 0) * it.qty, 0);
-const addItem = (id, qty = 1, note = '') => {
-  const key = `${id}|${note}`; const ex = order.items.find((it) => it.key === key);
-  if (ex) ex.qty += qty; else order.items.push({ key, id, qty, note });
+const unit = (it) => { const p = byId[it.id]; return (p.options[it.opt]?.price || 0) + (it.adds || []).reduce((a, id) => a + (addonById[id]?.price || 0), 0); };
+const priced = () => order.items.length > 0;
+const total = () => order.items.reduce((a, it) => a + unit(it) * it.qty, 0);
+const ONE = ['Única', '250 g', '×4'];
+const detailOf = (it) => {
+  const p = byId[it.id]; const d = [];
+  const o = p.options[it.opt]; if (o && !ONE.includes(o.label)) d.push(o.label);
+  if (it.cheese) d.push(`queso ${it.cheese.toLowerCase()}`);
+  (it.adds || []).forEach((id) => addonById[id] && d.push(`+ ${addonById[id].name}`));
+  if (it.note) d.push(it.note);
+  return d;
+};
+const addItem = (id, { opt = 0, cheese = '', adds = [], note = '' } = {}, qty = 1) => {
+  const key = [id, opt, cheese, [...adds].sort().join('+'), note].join('|'); const ex = order.items.find((it) => it.key === key);
+  if (ex) ex.qty += qty; else order.items.push({ key, id, opt, cheese, adds, note, qty });
   save(); renderOrder(); track('agregar_producto', { id });
 };
 const setQty = (key, q) => { const it = order.items.find((x) => x.key === key); if (!it) return; it.qty = q; if (q <= 0) order.items = order.items.filter((x) => x.key !== key); save(); renderOrder(); };
+const branch = () => S.branches.find((b) => b.id === order.branch) || S.branches[0];
 
 const message = () => {
   const L = [S.copy.greeting];
-  order.items.forEach((it) => { const p = byId[it.id]; L.push(`• ${it.qty} × ${p.name}${it.note ? ` (${it.note})` : ''}${p.price ? ` — ${cop(p.price * it.qty)}` : ''}`); });
-  L.push(priced() ? `Total: ${cop(total())} (sin domicilio)` : 'Precios por confirmar');
+  order.items.forEach((it) => { const d = detailOf(it); L.push(`• ${it.qty} × ${byId[it.id].full}${d.length ? ` (${d.join(' · ')})` : ''} — ${cop(unit(it) * it.qty)}`); });
+  L.push(`Total: ${cop(total())}${order.mode === 'domicilio' ? ' + domicilio' : ''}`);
+  L.push(`Sede: ${branch().name}`);
   L.push(order.mode === 'domicilio' ? `Domicilio a: ${order.addr || '(dirección)'}${order.ref ? ` · Ref: ${order.ref}` : ''}` : 'Recojo en el local');
   if (order.name) L.push(`Nombre: ${order.name}`);
   if (order.pay) L.push(`Pago: ${order.pay}`);
   if (order.note) L.push(`Nota: ${order.note}`);
   return L.join('\n');
 };
-const waLink = (text) => `https://wa.me/${S.b.whatsapp}?text=${encodeURIComponent(text)}`;
+const waLink = (text, num = branch().whatsapp) => `https://wa.me/${num}?text=${encodeURIComponent(text)}`;
 
 const renderOrder = () => {
   const n = count();
@@ -135,14 +148,13 @@ const renderOrder = () => {
   const obar = $('#obar');
   obar.hidden = n === 0;
   $('[data-count-text]', obar).textContent = `${n} ${n === 1 ? 'producto' : 'productos'}`;
-  $('[data-total]', obar).textContent = n && priced() ? cop(total()) : '';
+  $('[data-total]', obar).textContent = n ? cop(total()) : '';
   $$('[data-cta-label]').forEach((s) => (s.textContent = n ? 'Abrir mi pedido' : 'Escribir por WhatsApp'));
-  // comanda
   const ul = $('#com-lines');
-  ul.innerHTML = order.items.map((it) => { const p = byId[it.id]; return `<li class="ln"><span class="ln-n">${esc(p.name)}${it.note ? `<small>${esc(it.note)}</small>` : ''}</span><span class="ln-p">${p.price ? esc(cop(p.price * it.qty)) : 'Por confirmar'}</span><div class="stepper" role="group" aria-label="Cantidad de ${esc(p.name)}"><button type="button" data-q="${esc(it.key)}" data-d="-1" aria-label="Quitar uno"><svg class="ic"><use href="#i-minus"/></svg></button><output aria-live="polite">${it.qty}</output><button type="button" data-q="${esc(it.key)}" data-d="1" aria-label="Agregar uno"><svg class="ic"><use href="#i-plus"/></svg></button></div></li>`; }).join('');
+  ul.innerHTML = order.items.map((it) => { const p = byId[it.id]; const d = detailOf(it); return `<li class="ln"><span class="ln-n">${esc(p.full)}${d.length ? `<small>${esc(d.join(' · '))}</small>` : ''}</span><span class="ln-p">${esc(cop(unit(it) * it.qty))}</span><div class="stepper" role="group" aria-label="Cantidad de ${esc(p.full)}"><button type="button" data-q="${esc(it.key)}" data-d="-1" aria-label="Quitar uno"><svg class="ic"><use href="#i-minus"/></svg></button><output aria-live="polite">${it.qty}</output><button type="button" data-q="${esc(it.key)}" data-d="1" aria-label="Agregar uno"><svg class="ic"><use href="#i-plus"/></svg></button></div></li>`; }).join('');
   ul.hidden = n === 0;
   $('#com-empty').hidden = n > 0;
-  $('#com-total').innerHTML = n ? (priced() ? `<span>Total</span><span>${esc(cop(total()))}</span>` : '<span>Total</span><span>Precios por confirmar</span>') : '';
+  $('#com-total').innerHTML = n ? `<span>Total${order.mode === 'domicilio' ? ' <small>+ domicilio</small>' : ''}</span><span>${esc(cop(total()))}</span>` : '';
   const send = $('#send'); send.href = n ? waLink(message()) : waLink(S.copy.hello);
   send.lastChild.textContent = n ? ' Enviar pedido por WhatsApp' : ' Escribir por WhatsApp';
   $('#copy').hidden = n === 0;
@@ -162,7 +174,11 @@ const flyFrom = (src) => {
 };
 document.addEventListener('click', (e) => {
   const add = e.target.closest('[data-add]');
-  if (add) { e.preventDefault(); const card = add.closest('.pc'); addItem(add.dataset.add); flyFrom($('.ph-ic, img', card)); toast(`${byId[add.dataset.add].name} al pedido`); return; }
+  if (add) {
+    e.preventDefault(); const p = byId[add.dataset.add]; const card = add.closest('.pc');
+    if (p.options.length > 1 || p.cheese) { openDetail(p.id, card); return; }
+    addItem(p.id); flyFrom($('.pc-ic, img', card)); toast(`${p.full} al pedido`); return;
+  }
   const op = e.target.closest('[data-order]');
   if (op && count() > 0) { e.preventDefault(); openComanda(); return; }
   if (op) track('enviar_whatsapp', { from: 'directo' });
@@ -171,31 +187,43 @@ document.addEventListener('click', (e) => {
   const tr = e.target.closest('[data-track]'); if (tr) track(tr.dataset.track);
 });
 
-/* ── Hoja de detalle (shared-open) ─────────────────── */
-const det = $('#det'); let detId = null, detQ = 1;
+/* ── Hoja de detalle (shared-open): tamaño, queso, adiciones ── */
+const det = $('#det'); let detId = null, detQ = 1, detFrom = null;
+const detSel = () => {
+  const f = $('#det-f');
+  return { opt: +(f.querySelector('input[name=opt]:checked')?.value || 0), cheese: f.querySelector('input[name=cheese]:checked')?.value || '', adds: [...f.querySelectorAll('input[name=add]:checked')].map((x) => x.value), note: $('#det-n').value.trim() };
+};
+const detPrice = () => { const sel = detSel(); return unit({ id: detId, ...sel }) * detQ; };
+const detUpdate = () => { $('#det-add').textContent = `Agregar · ${cop(detPrice())}`; };
 const openDetail = (id, from) => {
-  const p = byId[id]; if (!p) return; detId = id; detQ = 1;
-  $('#det-t').textContent = p.name;
-  $('#det-d').textContent = p.description || 'Descripción próximamente. Pregúntanos por WhatsApp qué lleva.';
-  $('#det-m').innerHTML = S.media.products[id] ? `<img src="${esc(S.media.products[id])}" alt="${esc(p.name)}">` : `<div class="ph"><svg class="ic ph-ic" aria-hidden="true"><use href="#i-${esc(p.icon)}"/></svg><span class="ph-t">Foto próximamente</span></div>`;
-  $('#det-ad').innerHTML = (p.addons || []).map((a) => `<label class="chip"><input type="checkbox" value="${esc(a.id)}"> ${esc(a.name)}${a.price ? ` +${esc(cop(a.price))}` : ''}</label>`).join('');
+  const p = byId[id]; if (!p) return; detId = id; detQ = 1; detFrom = from;
+  $('#det-t').textContent = p.full;
+  $('#det-d').textContent = p.description || '';
+  $('#det-m').innerHTML = S.media.products[id] ? `<img src="${esc(S.media.products[id])}" alt="${esc(p.full)}">` : `<div class="ph"><svg class="ic ph-ic" aria-hidden="true"><use href="#i-${esc(p.icon)}"/></svg></div>`;
+  let h = '';
+  if (p.options.length > 1) h += `<fieldset class="field"><legend class="lbl">Elige</legend><div class="seg seg-col">${p.options.map((o, i) => `<label><input type="radio" name="opt" value="${i}"${i ? '' : ' checked'}><span>${esc(o.label)}</span><b>${esc(cop(o.price))}</b></label>`).join('')}</div></fieldset>`;
+  if (p.cheese) h += `<fieldset class="field"><legend class="lbl">Queso: ¡tú decides!</legend><div class="seg">${S.cheeseChoice.map((c, i) => `<label><input type="radio" name="cheese" value="${esc(c)}"${i ? '' : ' checked'}> ${esc(c)}</label>`).join('')}</div></fieldset>`;
+  if (!p.drink) h += `<details class="field adds-d"><summary class="lbl">Adiciones (opcional)</summary><div class="seg seg-col">${S.addons.map((a) => `<label><input type="checkbox" name="add" value="${esc(a.id)}"><span>${esc(a.name)}</span><b>+${esc(cop(a.price))}</b></label>`).join('')}</div></details>`;
+  $('#det-ad').innerHTML = h;
   $('#det-q').textContent = 1; $('#det-n').value = '';
-  $('#det-add').textContent = p.price ? `Agregar · ${cop(p.price)}` : 'Agregar al pedido';
+  $('#det-n').closest('.field').hidden = !!p.drink;
+  detUpdate();
   det.showModal();
   if (from && !reduced) { const a = from.getBoundingClientRect(), b = det.getBoundingClientRect(); det.animate([{ transform: `translate(${a.left - b.left}px,${a.top - b.top}px) scale(${a.width / b.width},${a.height / b.height})`, transformOrigin: '0 0', opacity: .6 }, { transform: 'none', transformOrigin: '0 0', opacity: 1 }], { duration: 420, easing: ease.out }); }
   if (location.hash !== `#${id}`) history.replaceState(null, '', `#${id}`);
 };
 $$('[data-open]').forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); openDetail(a.dataset.open, a.closest('.pc')); }));
-$$('[data-step]', det).forEach((b) => b.addEventListener('click', () => { detQ = Math.max(1, detQ + +b.dataset.step); $('#det-q').textContent = detQ; }));
+$$('[data-step]', det).forEach((b) => b.addEventListener('click', () => { detQ = Math.max(1, detQ + +b.dataset.step); $('#det-q').textContent = detQ; detUpdate(); }));
+$('#det-f').addEventListener('change', detUpdate);
 $('#det-f').addEventListener('submit', (e) => {
   if (e.submitter?.value !== 'add') return;
-  e.preventDefault(); const note = $('#det-n').value.trim();
-  addItem(detId, detQ, note); det.close(); toast(`${detQ} × ${byId[detId].name} al pedido`);
+  e.preventDefault(); const sel = detSel();
+  addItem(detId, sel, detQ); det.close(); flyFrom(detFrom && $('.pc-ic, img', detFrom)); toast(`${detQ} × ${byId[detId].full} al pedido`);
 });
 det.addEventListener('close', () => { if (location.hash === `#${detId}`) history.replaceState(null, '', location.pathname + location.search); });
 $('#det-share').addEventListener('click', async () => {
   const url = `${location.href.split('#')[0]}#${detId}`;
-  try { if (navigator.share) { await navigator.share({ title: byId[detId].name, url }); return; } } catch {}
+  try { if (navigator.share) { await navigator.share({ title: byId[detId].full, url }); return; } } catch {}
   try { await navigator.clipboard.writeText(url); toast('Enlace copiado'); } catch { toast(url); }
 });
 
@@ -206,6 +234,7 @@ $('#ticket-no').textContent = `PEDIDO N.º ${ticketNo}`; $('#com-no').textConten
 const openComanda = () => {
   ['name', 'addr', 'ref', 'note'].forEach((k) => { const f = form.elements[k]; if (f) f.value = order[k] || ''; });
   const m = form.querySelector(`input[name=mode][value="${order.mode}"]`); if (m) m.checked = true;
+  const br = form.querySelector(`input[name=branch][value="${order.branch}"]`); if (br) br.checked = true;
   if (order.pay) { const p = form.querySelector(`input[name=pay][value="${CSS.escape(order.pay)}"]`); if (p) p.checked = true; }
   $('#dom').hidden = order.mode !== 'domicilio'; $('#cut').hidden = true;
   renderOrder(); com.showModal(); track('abrir_pedido');
@@ -219,8 +248,8 @@ com.addEventListener('close', visibility);
 [com, det].forEach((d) => d.addEventListener('click', (e) => { if (e.target === d) d.close(); }));
 form.addEventListener('input', () => {
   const fd = new FormData(form);
-  Object.assign(order, { mode: fd.get('mode') || 'recoger', name: fd.get('name') || '', addr: fd.get('addr') || '', ref: fd.get('ref') || '', note: fd.get('note') || '', pay: fd.get('pay') || '' });
-  $('#dom').hidden = order.mode !== 'domicilio'; save(); $('#send').href = count() ? waLink(message()) : waLink(S.copy.hello);
+  Object.assign(order, { branch: fd.get('branch') || S.branches[0].id, mode: fd.get('mode') || 'recoger', name: fd.get('name') || '', addr: fd.get('addr') || '', ref: fd.get('ref') || '', note: fd.get('note') || '', pay: fd.get('pay') || '' });
+  $('#dom').hidden = order.mode !== 'domicilio'; save(); renderOrder();
 });
 form.addEventListener('submit', (e) => e.preventDefault());
 $('#send').addEventListener('click', () => {

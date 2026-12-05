@@ -17,3 +17,9 @@
 - 30 s y 12 s exactos, 1080×1920, 30 fps, H.264 High ~14 Mbps, AAC 320 kbps 48 kHz, ≈ −14 LUFS.
 - Todos los cortes caen en el pulso (112,5 BPM = 16 cuadros).
 - El audio es una pista guía original (sin licencias de terceros). Si se usa música de la biblioteca de Instagram, se cambia allí.
+
+## index.html para GitHub
+
+`index.html` (en la raíz) es la web completa en un solo archivo: fuentes, imágenes, CSS y JS van dentro.
+Se regenera con `cd web && node scripts/build.mjs && node scripts/single.mjs`.
+`assets/og.png` va al lado solo para la vista previa al compartir el enlace (las redes no leen imágenes en línea).
