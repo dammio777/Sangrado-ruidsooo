@@ -112,6 +112,8 @@ export const sauces = ['Cilantrina', 'BBQ pimentón', 'Picosa roja', 'Picosa ver
 export const cheeseChoice = ['Cuajada', 'Mozzarella']; // "Queso cuajada o mozzarella, ¡tú decides!"
 
 export const menuConfirmed = true;
+// Carta oculta temporalmente (bug en la sección). Ponerla en true para volver a mostrarla.
+export const showMenu = false;
 
 export const delivery = {
   available: true, // existe la destacada "Domicilios" en Instagram

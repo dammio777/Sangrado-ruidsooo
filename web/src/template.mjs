@@ -7,9 +7,9 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 const cop = (n) => new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', maximumFractionDigits: 0 }).format(n);
 
 export function render(site, { css, js, fontsPreload }) {
-  const { business: b, categories, menu, delivery, payments, media, customers, copy, menuConfirmed, addons, sauces, cheeseChoice } = site;
+  const { business: b, categories, menu, delivery, payments, media, customers, copy, menuConfirmed, addons, sauces, cheeseChoice, showMenu = true } = site;
   const wa = (text) => `https://wa.me/${b.whatsapp}?text=${encodeURIComponent(text)}`;
-  const items = menu.filter((m) => !m.draft);
+  const items = showMenu ? menu.filter((m) => !m.draft) : [];
   const PREFIX = { perros: 'Perro', perras: 'Perra', hamburguesas: 'Hamburguesa', maicitos: 'Maicitos' };
   const full = (p) => (PREFIX[p.category] ? `${PREFIX[p.category]} ${p.name.charAt(0).toLowerCase()}${p.name.slice(1)}` : p.name);
   const minPrice = (p) => Math.min(...p.options.map((o) => o.price));
@@ -61,7 +61,7 @@ export function render(site, { css, js, fontsPreload }) {
     '@context': 'https://schema.org', '@type': 'FastFoodRestaurant', name: b.name, description: b.tagline,
     address: { '@type': 'PostalAddress', streetAddress: `Vía El Placer, ${b.landmark.toLowerCase()}`, addressLocality: 'Santa Elena, Medellín', addressRegion: b.region, addressCountry: b.country },
     telephone: `+${b.whatsapp}`, servesCuisine: 'Comida rápida', sameAs: [ig.url],
-    hasMenu: { '@type': 'Menu', hasMenuSection: categories.map((c) => ({ '@type': 'MenuSection', name: c.label, hasMenuItem: items.filter((p) => p.category === c.id).map((p) => ({ '@type': 'MenuItem', name: full(p), ...(p.description ? { description: p.description } : {}), offers: p.options.map((o) => ({ '@type': 'Offer', name: o.label, price: o.price, priceCurrency: 'COP' })) })) })) },
+    ...(showMenu ? { hasMenu: { '@type': 'Menu', hasMenuSection: categories.map((c) => ({ '@type': 'MenuSection', name: c.label, hasMenuItem: items.filter((p) => p.category === c.id).map((p) => ({ '@type': 'MenuItem', name: full(p), ...(p.description ? { description: p.description } : {}), offers: p.options.map((o) => ({ '@type': 'Offer', name: o.label, price: o.price, priceCurrency: 'COP' })) })) })) } } : {}),
     ...(b.coords ? { geo: { '@type': 'GeoCoordinates', latitude: b.coords.lat, longitude: b.coords.lng } } : {}),
   };
 
@@ -71,7 +71,7 @@ export function render(site, { css, js, fontsPreload }) {
 <meta charset="utf-8">
 <title>Los Perritos de Santa</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="description" content="Comida rápida en la Vía El Placer, Santa Elena, al frente del D1. Mira la carta y pide por WhatsApp.">
+<meta name="description" content="Comida rápida en la Vía El Placer, Santa Elena, al frente del D1. Pide por WhatsApp.">
 <meta name="theme-color" content="#E8251C">
 <meta property="og:title" content="Los Perritos de Santa | Perritos, hamburguesas, chuzos y maicitos en Santa Elena">
 <meta property="og:description" content="La vida es mejor comiendo perrito. Pide por WhatsApp: 300 902 7818.">
@@ -86,7 +86,7 @@ ${fontsPreload}
 </head>
 <body>
 ${symbols}
-<a class="skip" href="#carta">Saltar a la carta</a>
+<a class="skip" href="#${showMenu ? 'carta' : 'domicilios'}">${showMenu ? 'Saltar a la carta' : 'Saltar al contenido'}</a>
 <div class="trama" aria-hidden="true"></div>
 
 <div class="intro" id="intro" aria-hidden="true" hidden>
@@ -101,7 +101,7 @@ ${symbols}
     <span class="nav-name">Perritos <span class="de">de</span> Santa</span>
   </a>
   <nav class="nav-links" aria-label="Secciones">
-    <a href="#carta">La carta</a><a href="#domicilios">Domicilios</a><a href="#clientes">Clientes</a><a href="#ubicacion">Ubicación</a>
+    ${showMenu ? '<a href="#carta">La carta</a>' : ''}<a href="#domicilios">Domicilios</a><a href="#clientes">Clientes</a><a href="#ubicacion">Ubicación</a>
     <span class="nav-ind" aria-hidden="true"></span>
   </nav>
   <span class="pill" id="status-pill"><span class="live" aria-hidden="true"></span><span class="pill-t">${statusLabel}</span></span>
@@ -111,7 +111,7 @@ ${symbols}
 
 <div class="menu" id="menu" data-surface="brand" hidden>
   <nav aria-label="Menú">
-    <a href="#carta">${icon('lista')}<span>La carta</span></a>
+    ${showMenu ? `<a href="#carta">${icon('lista')}<span>La carta</span></a>` : ''}
     <a href="#domicilios">${icon('moto')}<span>Domicilios</span></a>
     <a href="#clientes">${icon('bolsa')}<span>Clientes</span></a>
     <a href="#ubicacion">${icon('pin')}<span>Ubicación</span></a>
@@ -128,7 +128,7 @@ ${symbols}
     <p class="lead hero-sub">Al frente del D1, en la Vía El Placer.</p>
     <div class="hero-cta">
       <a class="btn" href="${wa(copy.hello)}" data-order target="_blank" rel="noopener">${icon('wa')} Pide por WhatsApp</a>
-      <a class="btn btn-ghost" href="#carta">Ver la carta</a>
+      ${showMenu ? '<a class="btn btn-ghost" href="#carta">Ver la carta</a>' : ''}
     </div>
   </div>
   <div class="hero-art" data-cursor="MMM">
@@ -146,7 +146,7 @@ ${symbols}
   <div class="mq-row mq-2"><div class="mq-track">${Array(6).fill('<span>AL FRENTE DEL D1 · VÍA EL PLACER · SANTA ELENA ·</span>').join('')}</div></div>
 </section>
 
-<section class="grandes band" id="grandes" data-surface="brand" data-mood="brand" aria-labelledby="t-grandes">
+${showMenu ? `<section class="grandes band" id="grandes" data-surface="brand" data-mood="brand" aria-labelledby="t-grandes">
   <h2 class="heading" id="t-grandes" data-lines>Los cuatro grandes</h2>
   <ol class="stack">${categories.filter((c) => c.big).map(stackCard).join('')}</ol>
 </section>
@@ -177,7 +177,7 @@ ${symbols}
   ${zigzag(1600, 48, 12, 90, 'sauce sauce-deep')}
 </section>
 
-<div class="fade" style="--a:var(--c-light);--b:var(--c-dark)" aria-hidden="true"></div>
+<div class="fade" style="--a:var(--c-light);--b:var(--c-dark)" aria-hidden="true"></div>` : ''}
 <section class="queso band" data-surface="dark" data-mood="dark" aria-labelledby="t-queso">
   <h2 class="sr" id="t-queso">No dejes para mañana lo que puedes comerte hoy.</h2>
   ${media.cheeseVideo ? `<video class="queso-v" src="${media.cheeseVideo}" muted loop playsinline preload="none"></video>` : ''}
@@ -188,7 +188,7 @@ ${symbols}
   <p class="eyebrow tag-y" data-scramble>CÓMO PEDIR</p>
   <h2 class="heading" id="t-dom" data-lines>${delivery.available ? copy.deliveryTitle : copy.pickupTitle}</h2>
   <ol class="steps">
-    <li>${icon('lista', 'st-ic')}<b>1</b><span>Arma tu pedido en la carta.</span></li>
+    <li>${icon('lista', 'st-ic')}<b>1</b><span>${showMenu ? 'Arma tu pedido en la carta.' : 'Nos dices qué quieres.'}</span></li>
     <li>${icon('cel', 'st-ic')}<b>2</b><span>Lo mandas por WhatsApp, ya escrito.</span></li>
     <li>${icon('bolsa', 'st-ic')}<b>3</b><span>${delivery.available ? 'Recoges o te llega.' : 'Lo recoges en el local.'}</span></li>
   </ol>
@@ -259,7 +259,7 @@ ${b.branches.map((br) => `<div><dt>${esc(br.name)}</dt><dd><a href="https://wa.m
   <p class="mega" aria-label="Los Perritos de Santa"><span>LOS PERRITOS </span><span class="de">DE</span><span> SANTA</span></p>
   <p class="foot-q">${esc(b.tagline)}</p>
   <div class="foot-g">
-    <nav aria-label="Pie de página"><a href="#carta">La carta</a><a href="#domicilios">Domicilios</a><a href="#clientes">Clientes</a><a href="#ubicacion">Ubicación</a></nav>
+    <nav aria-label="Pie de página">${showMenu ? '<a href="#carta">La carta</a>' : ''}<a href="#domicilios">Domicilios</a><a href="#clientes">Clientes</a><a href="#ubicacion">Ubicación</a></nav>
     <div><a href="${wa(copy.hello)}" target="_blank" rel="noopener">${icon('wa')} ${b.whatsappDisplay}</a><a href="${ig.url}" target="_blank" rel="noopener">${icon('ig')} @${ig.handle}</a></div>
     <button class="btn btn-sm btn-line" type="button" id="arriba">Volver arriba ↑</button>
   </div>

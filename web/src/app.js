@@ -230,7 +230,7 @@ $('#det-share').addEventListener('click', async () => {
 /* ── Comanda (ticket-print) ────────────────────────── */
 const com = $('#comanda'); const form = $('#com-f');
 const ticketNo = (() => { let n = 1; try { n = +(store?.getItem('lpds-n') || 0) + 1; } catch {} return String(n).padStart(3, '0'); })();
-$('#ticket-no').textContent = `PEDIDO N.º ${ticketNo}`; $('#com-no').textContent = `PEDIDO N.º ${ticketNo} · VÍA EL PLACER`;
+if ($('#ticket-no')) $('#ticket-no').textContent = `PEDIDO N.º ${ticketNo}`; $('#com-no').textContent = `PEDIDO N.º ${ticketNo} · VÍA EL PLACER`;
 const openComanda = () => {
   ['name', 'addr', 'ref', 'note'].forEach((k) => { const f = form.elements[k]; if (f) f.value = order[k] || ''; });
   const m = form.querySelector(`input[name=mode][value="${order.mode}"]`); if (m) m.checked = true;
@@ -312,7 +312,7 @@ const linkObs = new IntersectionObserver((es) => es.forEach((e) => {
   if (!e.isIntersecting) return; const a = links.find((l) => l.hash === `#${e.target.id}`);
   if (a) { ind.style.left = `${a.offsetLeft}px`; ind.style.width = `${a.offsetWidth}px`; ind.style.opacity = 1; a.setAttribute('aria-current', 'true'); links.filter((l) => l !== a).forEach((l) => l.removeAttribute('aria-current')); }
 }), { rootMargin: '-40% 0px -55% 0px' });
-['carta', 'domicilios', 'clientes', 'ubicacion'].forEach((id) => linkObs.observe($(`#${id}`)));
+['carta', 'domicilios', 'clientes', 'ubicacion'].forEach((id) => { const el = $(`#${id}`); if (el) linkObs.observe(el); });
 const heroObs = new IntersectionObserver(([e]) => { if (e.isIntersecting) { ind.style.opacity = 0; links.forEach((l) => l.removeAttribute('aria-current')); } }, { rootMargin: '-40% 0px -55% 0px' });
 heroObs.observe($('#inicio'));
 
